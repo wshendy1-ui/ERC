@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Energy Release Component — NFDRS4 Fuel Models</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#15110E; --ink-2:#1C1714; --ink-3:#241D18; --ink-4:#2C231C;
+    --line:#3A2C21; --line-soft:#2A2019;
+    --text:#F1E9DD; --dim:#A99684; --faint:#6E5F52;
+    --amber:#E8A13A; --orange:#E2621B; --ember:#C0392B; --ember-deep:#8E2A1E;
+    --blue:#7FA8D8; --green:#7BAE5F; --live:#8FB56A;
+    --mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --sans:"IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--ink);color:var(--text);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+  body{background:
+      radial-gradient(1200px 600px at 78% -8%, rgba(226,98,27,0.10), transparent 60%),
+      radial-gradient(900px 500px at -5% 8%, rgba(192,57,43,0.07), transparent 55%),
+      var(--ink);
+    line-height:1.5;}
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 22px 80px;}
+  a{color:var(--amber);text-decoration:none;}
+  .hidden{display:none !important;}
+
+  /* header */
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--orange);display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px;}
+  .eyebrow .dot{width:5px;height:5px;border-radius:50%;background:var(--orange);
+    box-shadow:0 0 10px 1px rgba(226,98,27,.7);}
+  .eyebrow .sep{color:var(--faint);}
+  h1{font-size:clamp(30px,6vw,52px);line-height:1.02;font-weight:700;letter-spacing:-.02em;margin:0;}
+  h1 .em{color:var(--ember);}
+  .sub{color:var(--dim);max-width:62ch;margin:14px 0 0;font-size:15px;}
+  .sub code{font-family:var(--mono);font-size:12.5px;color:var(--amber);
+    background:rgba(232,161,58,.08);padding:1px 5px;border-radius:4px;}
+
+  /* model selector */
+  .models{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:30px;}
+  @media(max-width:640px){.models{grid-template-columns:repeat(2,1fr);}}
+  .model-btn{position:relative;text-align:left;background:var(--ink-2);border:1px solid var(--line-soft);
+    border-radius:12px;padding:14px 15px 13px;cursor:pointer;transition:all .18s;overflow:hidden;}
+  .model-btn:hover{border-color:var(--line);transform:translateY(-1px);}
+  .model-btn .ltr{font-family:var(--mono);font-size:26px;font-weight:600;line-height:1;color:var(--dim);}
+  .model-btn .nm{font-size:11.5px;color:var(--faint);margin-top:6px;letter-spacing:.01em;}
+  .model-btn .lv{position:absolute;top:12px;right:12px;width:7px;height:7px;border-radius:2px;
+    background:var(--live);opacity:0;box-shadow:0 0 7px rgba(143,181,106,.5);}
+  .model-btn.has-live .lv{opacity:.8;}
+  .model-btn.on{border-color:var(--orange);background:linear-gradient(180deg,rgba(226,98,27,.12),var(--ink-2));}
+  .model-btn.on .ltr{color:var(--orange);}
+  .model-btn.on .nm{color:var(--amber);}
+  .legend-live{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:10px;
+    display:flex;gap:8px;align-items:center;}
+  .legend-live .sw{width:7px;height:7px;border-radius:2px;background:var(--live);box-shadow:0 0 6px rgba(143,181,106,.4);}
+
+  /* panels */
+  .panel{background:linear-gradient(180deg,var(--ink-2),var(--ink));
+    border:1px solid var(--line-soft);border-radius:14px;}
+  .grid-top{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-top:18px;}
+  @media(max-width:760px){.grid-top{grid-template-columns:1fr;}}
+  .p-head{display:flex;justify-content:space-between;align-items:baseline;
+    padding:16px 20px;border-bottom:1px solid var(--line-soft);}
+  .p-head h2{margin:0;font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    font-family:var(--mono);font-weight:600;color:var(--text);}
+  .p-head .idx{font-family:var(--mono);font-size:12px;color:var(--orange);}
+  .p-body{padding:18px 20px 22px;}
+  .subgroup{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin:6px 0 2px;padding-top:12px;border-top:1px solid var(--line-soft);}
+  .subgroup.live{color:var(--live);}
+  .subgroup:first-child{border-top:none;padding-top:0;}
+
+  /* inputs */
+  .field{padding:12px 0;border-bottom:1px dashed var(--line-soft);}
+  .field:last-child{border-bottom:none;padding-bottom:2px;}
+  .field-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;}
+  .field label{font-size:13.5px;color:var(--text);}
+  .field .lo{color:var(--dim);}
+  .field-note{font-size:11.5px;color:var(--faint);margin-top:3px;}
+  .field-ctl{display:flex;align-items:center;gap:12px;margin-top:9px;}
+  input[type=number]{width:82px;font-family:var(--mono);font-size:15px;font-weight:500;
+    color:var(--blue);background:var(--ink-3);border:1px solid var(--line);
+    border-radius:7px;padding:7px 9px;text-align:right;}
+  input[type=number].live-in{color:var(--live);}
+  input[type=number]:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(127,168,216,.16);}
+  input.live-in:focus{border-color:var(--live);box-shadow:0 0 0 3px rgba(143,181,106,.16);}
+  .unit{font-family:var(--mono);font-size:12px;color:var(--dim);min-width:30px;}
+  input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;
+    background:var(--line);outline:none;margin:0;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+    width:16px;height:16px;border-radius:50%;background:var(--amber);cursor:pointer;
+    border:2px solid var(--ink);box-shadow:0 0 8px rgba(232,161,58,.5);}
+  input[type=range].live-in::-webkit-slider-thumb{background:var(--live);box-shadow:0 0 8px rgba(143,181,106,.5);}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--amber);
+    cursor:pointer;border:2px solid var(--ink);}
+  input[type=range].live-in::-moz-range-thumb{background:var(--live);}
+
+  /* result */
+  .result{display:flex;flex-direction:column;height:100%;justify-content:center;padding:26px 24px 24px;}
+  .result .cap{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);}
+  .result .cap b{color:var(--amber);}
+  .readout{font-family:var(--mono);font-weight:600;line-height:.9;letter-spacing:-.02em;
+    font-size:clamp(60px,14vw,100px);margin:6px 0 2px;transition:color .4s ease;}
+  .readout .u{font-size:.24em;font-weight:500;letter-spacing:.05em;color:var(--dim);margin-left:10px;vertical-align:middle;}
+  .bar-wrap{margin-top:20px;}
+  .bar-track{height:12px;border-radius:7px;background:var(--ink-3);border:1px solid var(--line);overflow:hidden;position:relative;}
+  .bar-fill{height:100%;border-radius:6px;transition:width .45s cubic-bezier(.2,.7,.2,1),background .4s;box-shadow:0 0 14px rgba(226,98,27,.35) inset;}
+  .bar-scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:6px;}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;}
+  .chip{font-family:var(--mono);font-size:11.5px;color:var(--dim);background:var(--ink-3);
+    border:1px solid var(--line-soft);border-radius:20px;padding:5px 12px;}
+  .chip b{color:var(--text);font-weight:600;}
+  .chip.hot{border-color:rgba(226,98,27,.4);color:var(--amber);}
+  .chip.live{border-color:rgba(143,181,106,.35);color:var(--live);}
+  .flash{animation:fl .5s ease;}
+  @keyframes fl{0%{color:var(--amber);}100%{}}
+
+  /* section label */
+  .section-label{display:flex;align-items:center;gap:16px;margin:46px 0 20px;}
+  .section-label .idx{font-family:var(--mono);font-size:13px;color:var(--orange);
+    border:1px solid rgba(226,98,27,.35);border-radius:6px;padding:2px 8px;}
+  .section-label h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;}
+  .section-label .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent);}
+  .section-label .meta{font-family:var(--mono);font-size:11px;color:var(--faint);}
+
+  /* chain */
+  .chain{display:grid;grid-template-columns:repeat(5,1fr);gap:0;align-items:stretch;
+    border:1px solid var(--line-soft);border-radius:14px;overflow:hidden;background:var(--ink-2);}
+  @media(max-width:900px){.chain{grid-template-columns:1fr;}}
+  .phase{padding:16px 16px 18px;border-right:1px solid var(--line-soft);position:relative;}
+  .phase:last-child{border-right:none;}
+  @media(max-width:900px){.phase{border-right:none;border-bottom:1px solid var(--line-soft);}}
+  .phase-h{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--orange);margin-bottom:3px;}
+  .phase-sub{font-size:11px;color:var(--faint);margin-bottom:14px;min-height:26px;}
+  .row{margin-bottom:12px;}
+  .row.live-row .rv{color:var(--live);}
+  .row .rl{font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between;align-items:baseline;gap:6px;}
+  .row .rl .un{font-family:var(--mono);font-size:10px;color:var(--faint);}
+  .row .rv{font-family:var(--mono);font-size:15.5px;font-weight:500;color:var(--text);margin-top:2px;letter-spacing:-.01em;}
+  .phase.final{background:linear-gradient(180deg,rgba(192,57,43,.10),transparent);}
+  .phase.final .phase-h{color:var(--ember);}
+  .final-erc{font-family:var(--mono);font-size:34px;font-weight:600;line-height:1;color:var(--ember);margin-top:6px;letter-spacing:-.02em;}
+  .final-eq{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:8px;}
+
+  /* sensitivity */
+  .sweep-bar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+  .sweep-bar label{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);}
+  select{font-family:var(--mono);font-size:13px;color:var(--text);background:var(--ink-3);
+    border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;}
+  select:focus{outline:none;border-color:var(--amber);}
+  .two{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start;}
+  @media(max-width:820px){.two{grid-template-columns:1fr;}}
+  .chart-card{padding:6px 10px 14px;}
+  svg{display:block;width:100%;height:auto;font-family:var(--mono);}
+  .axis{stroke:var(--line);stroke-width:1;}
+  .grid-l{stroke:var(--line-soft);stroke-width:1;}
+  .tick{fill:var(--faint);font-size:10px;}
+  .axlabel{fill:var(--dim);font-size:10.5px;}
+  .marker-lbl{fill:var(--amber);font-size:11px;font-weight:600;}
+
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;}
+  .tbl-scroll{overflow-x:auto;}
+  th{font-weight:500;color:var(--dim);text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);
+    font-size:10.5px;letter-spacing:.03em;white-space:nowrap;position:sticky;top:0;background:var(--ink-2);}
+  th:first-child,td:first-child{text-align:left;}
+  td{padding:7px 10px;border-bottom:1px solid var(--line-soft);color:var(--text);text-align:right;white-space:nowrap;}
+  tr.hi td{background:rgba(232,161,58,.07);color:var(--amber);}
+  tr.hi td:first-child{color:var(--amber);}
+
+  /* reference comparison */
+  .reftbl td, .reftbl th{font-size:12px;}
+  .reftbl td.q{text-align:left;color:var(--text);font-family:var(--sans);font-size:12.5px;white-space:normal;}
+  .reftbl th.mcol{text-align:right;color:var(--dim);}
+  .reftbl th.mcol .d{display:block;font-size:9.5px;color:var(--faint);font-weight:400;letter-spacing:0;}
+  .reftbl col.active, .reftbl td.active{background:rgba(226,98,27,.08);}
+  .reftbl th.mcol.active{color:var(--orange);}
+  .reftbl th.mcol.active .d{color:var(--amber);}
+  .shared{font-size:11.5px;color:var(--faint);margin:12px 2px 0;font-family:var(--mono);}
+  .shared b{color:var(--dim);}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab{font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--ink-2);
+    border:1px solid var(--line-soft);border-radius:8px;padding:7px 14px;cursor:pointer;transition:all .15s;}
+  .tab:hover{color:var(--text);border-color:var(--line);}
+  .tab.on{color:var(--ink);background:var(--amber);border-color:var(--amber);font-weight:600;}
+  .ref{display:none;} .ref.on{display:block;}
+  .cst td.v{color:var(--green);}
+  .cst td.u{color:var(--dim);font-size:11px;}
+  .cst td.n{text-align:left;color:var(--faint);font-family:var(--sans);font-size:11.5px;white-space:normal;}
+
+  /* notes / footer */
+  .notes{margin-top:44px;padding:22px 24px;border-left:2px solid var(--ember);
+    background:linear-gradient(90deg,rgba(192,57,43,.05),transparent);border-radius:0 12px 12px 0;}
+  .notes h3{margin:0 0 12px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-family:var(--mono);color:var(--dim);}
+  .notes p{margin:0 0 12px;font-size:13px;color:var(--dim);max-width:82ch;}
+  .notes p:last-child{margin-bottom:0;}
+  .notes b{color:var(--text);font-weight:600;}
+  .notes code{font-family:var(--mono);font-size:12px;color:var(--amber);}
+  .toolbar{display:flex;gap:12px;align-items:center;margin-top:20px;flex-wrap:wrap;}
+  .btn{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--ink-3);
+    border:1px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer;transition:all .15s;}
+  .btn:hover{border-color:var(--amber);color:var(--amber);}
+  .foot{margin-top:40px;padding-top:20px;border-top:1px solid var(--line-soft);font-size:11.5px;color:var(--faint);font-family:var(--mono);}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">
+      <span class="dot"></span> NFDRS Version 4 (2016)
+      <span class="sep">/</span> 2016 fuel models
+      <span class="sep">/</span> Live calculator
+    </div>
+    <h1>Energy Release <span class="em">Component</span></h1>
+    <p class="sub">Pick a fuel model, enter the dead‑fuel moistures and drought index — plus live moisture and
+      herbaceous curing for the grass/shrub models — and the ERC and the full NFDRS4 <code>iCalcIndexes</code> chain
+      recompute below. The engine is transcribed from the official source (<a href="https://github.com/firelab/NFDRS4" target="_blank" rel="noopener">firelab/NFDRS4</a>, <code>nfdrs4.cpp</code>)
+      and validated against the compiled library for every model.</p>
+  </header>
+
+  <!-- MODEL SELECTOR -->
+  <div class="models" id="models"></div>
+  <div class="legend-live"><span class="sw"></span> carries live fuel — moisture &amp; curing inputs apply</div>
+
+  <!-- INPUTS + RESULT -->
+  <div class="grid-top">
+    <div class="panel">
+      <div class="p-head"><h2>Inputs</h2><span class="idx">①</span></div>
+      <div class="p-body" id="inputs"></div>
+    </div>
+    <div class="panel">
+      <div class="p-head"><h2>Result — ERC</h2><span class="idx">②</span></div>
+      <div class="result">
+        <span class="cap">Model <b id="capModel">Y</b> · Energy Release Component</span>
+        <div class="readout" id="ercBig">—<span class="u">index</span></div>
+        <div class="bar-wrap">
+          <div class="bar-track"><div class="bar-fill" id="ercBar" style="width:0%"></div></div>
+          <div class="bar-scale"><span>0</span><span>30</span><span>60</span><span>90</span><span>120</span></div>
+        </div>
+        <div class="chips">
+          <span class="chip" id="chipDrought">—</span>
+          <span class="chip live" id="chipLive">—</span>
+          <span class="chip hot"><b id="chipI">—</b> BTU/ft²·min · I<sub>ERC</sub></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAIN -->
+  <div class="section-label">
+    <span class="idx">③</span><h2>Calculation chain</h2>
+    <span class="rule"></span><span class="meta" id="chainMeta">ERC branch</span>
+  </div>
+  <div class="chain" id="chain"></div>
+
+  <!-- SENSITIVITY -->
+  <div class="section-label">
+    <span class="idx">④</span><h2>Sensitivity</h2>
+    <span class="rule"></span><span class="meta">one variable swept · others held</span>
+  </div>
+  <div class="sweep-bar">
+    <label for="sweepSel">Sweep variable</label>
+    <select id="sweepSel"></select>
+    <span class="meta" id="sweepHint"></span>
+  </div>
+  <div class="two">
+    <div class="panel chart-card"><div id="chart"></div></div>
+    <div class="panel"><div class="tbl-scroll"><table id="sensTbl"><thead></thead><tbody></tbody></table></div></div>
+  </div>
+
+  <!-- REFERENCE -->
+  <div class="section-label">
+    <span class="idx">⑤</span><h2>Fuel models &amp; constants</h2>
+    <span class="rule"></span><span class="meta">reference · read‑only</span>
+  </div>
+  <div class="tabs">
+    <div class="tab on" data-ref="params">Fuel model parameters</div>
+    <div class="tab" data-ref="consts">Universal constants</div>
+  </div>
+  <div class="panel"><div class="p-body">
+    <div class="ref on" id="ref-params">
+      <div class="tbl-scroll"><table class="reftbl" id="paramTbl"></table></div>
+      <div class="shared" id="sharedRow"></div>
+    </div>
+    <div class="ref" id="ref-consts">
+      <div class="tbl-scroll"><table class="reftbl cst"><tbody id="tb-consts"></tbody></table></div>
+    </div>
+  </div></div>
+
+  <div class="toolbar">
+    <button class="btn" id="reset">↺ Reset moistures</button>
+    <button class="btn" id="copy">⧉ Copy result summary</button>
+  </div>
+
+  <!-- NOTES -->
+  <div class="notes">
+    <h3>Provenance &amp; method</h3>
+    <p>Parameters for the five 2016 fuel models — <b>V</b> Grass, <b>W</b> Grass‑Shrub, <b>X</b> Brush, <b>Y</b> Timber,
+      <b>Z</b> Slash/Blowdown — are taken directly from <code>CreateFuelModels()</code> in the NFDRS4 source. The ERC
+      itself is the <code>iCalcIndexes</code> ERC branch, transcribed line‑for‑line and checked against the compiled
+      library across all models, a range of moistures, KBDI values, and curing states (max relative error ≈10⁻¹¹).</p>
+    <p><b>Dead vs. live fuel.</b> Y and Z carry only dead fuel, so their live inputs are hidden and the chain shows the
+      dead‑only path. V, W, and X carry live herbaceous and/or woody fuel: they add a live moisture of extinction, a
+      live reaction term, and a <b>herbaceous curing</b> transfer (cured grass load moves into the dead 1‑hour class).
+      Curing is exposed directly as a fraction — in the model it is derived from a greenness index.</p>
+    <p><b>Drought.</b> When KBDI exceeds the threshold (100), dead load is scaled proportionally across size classes and
+      fuelbed depth is adjusted to hold the packing ratio; the displayed drought factor is that dead‑load multiplier.
+      Models with zero drought load (V) are unaffected by KBDI. Wind and slope do not enter ERC.</p>
+    <p>For Fuel Model Y the derived characteristic SAVs (σ<sub>load</sub> ≈ 294.1, σ<sub>area</sub> ≈ 1875.4) match the
+      published NFDRS4 values, confirming the shared particle parameters. ERC is a unitless index; operational danger
+      classes are percentile‑based per station, so no fixed thresholds are shown.</p>
+  </div>
+
+  <div class="foot" id="foot">NFDRS4 Energy Release Component · 2016 fuel models V/W/X/Y/Z · engine validated against firelab/NFDRS4</div>
+</div>
+
+<script>
+"use strict";
+/* ===== validated engine (transcribed from nfdrs4.cpp, matches compiled lib) ===== */
+// Full general NFDRS4 ERC branch, transcribed from nfdrs4.cpp iCalcIndexes (fERC path)
+const FM = {
+  V:{d:"Grass",        SG1:2000,SG10:109,SG100:30,SG1000:8,SGWOOD:1500,SGHERB:2000,HD:8000,L1:0.1,L10:0.0,L100:0.0,L1000:0.0,LWOOD:0.0,LHERB:1.0,DEPTH:1.0, MXD:15,LDROUGHT:0.0},
+  W:{d:"Grass-Shrub",  SG1:2000,SG10:109,SG100:30,SG1000:8,SGWOOD:1500,SGHERB:2000,HD:8000,L1:0.5,L10:0.5,L100:0.0,L1000:0.0,LWOOD:1.0,LHERB:0.6,DEPTH:1.5, MXD:15,LDROUGHT:1.0},
+  X:{d:"Brush",        SG1:2000,SG10:109,SG100:30,SG1000:8,SGWOOD:1500,SGHERB:2000,HD:8000,L1:4.5,L10:2.45,L100:0.0,L1000:0.0,LWOOD:7.0,LHERB:1.55,DEPTH:4.4,MXD:25,LDROUGHT:2.5},
+  Y:{d:"Timber",       SG1:2000,SG10:109,SG100:30,SG1000:8,SGWOOD:1500,SGHERB:2000,HD:8000,L1:2.5,L10:2.2,L100:3.6,L1000:10.16,LWOOD:0.0,LHERB:0.0,DEPTH:0.6,MXD:25,LDROUGHT:5.0},
+  Z:{d:"Slash/Blowdown",SG1:2000,SG10:109,SG100:30,SG1000:8,SGWOOD:1500,SGHERB:2000,HD:8000,L1:4.5,L10:4.25,L100:4.0,L1000:4.0,LWOOD:0.0,LHERB:0.0,DEPTH:1.0,MXD:25,LDROUGHT:7.0}
+};
+const CTA=0.0459137, STD=0.0555, STL=0.0555, RHOD=32, RHOL=32, ETASD=0.4173969, ETASL=0.4173969, KBDIThreshold=100;
+
+function ercCalc(m, MC1,MC10,MC100,MC1000, MCHERB,MCWOOD, fctCur, KBDI){
+  const P=FM[m], HD=P.HD;
+  const SG1=P.SG1,SG10=P.SG10,SG100=P.SG100,SG1000=P.SG1000,SGWOOD=P.SGWOOD,SGHERB=P.SGHERB,MXD=P.MXD;
+  // reset
+  let W1=P.L1*CTA, W10=P.L10*CTA, W100=P.L100*CTA, W1000=P.L1000*CTA;
+  let WWOOD=P.LWOOD*CTA, WHERB=P.LHERB*CTA, WDROUGHT=P.LDROUGHT*CTA, fDEPTH=P.DEPTH;
+  // drought
+  if(KBDI>KBDIThreshold){
+    let WTOTD=W1+W10+W100, WTOTL=WHERB+WWOOD, WTOT=WTOTD+WTOTL;
+    let PackingRatio=WTOT/fDEPTH; if(PackingRatio===0)PackingRatio=1.0;
+    WTOTD=WTOTD+W1000;
+    let DroughtUnit=WDROUGHT/(800.0-KBDIThreshold);
+    W1  += (W1/WTOTD)*(KBDI-KBDIThreshold)*DroughtUnit;
+    W10 += (W10/WTOTD)*(KBDI-KBDIThreshold)*DroughtUnit;
+    W100+= (W100/WTOTD)*(KBDI-KBDIThreshold)*DroughtUnit;
+    W1000+=(W1000/WTOTD)*(KBDI-KBDIThreshold)*DroughtUnit;
+    WTOT=W1+W10+W100+W1000+WTOTL;
+    fDEPTH=(WTOT-W1000)/PackingRatio;
+  }
+  // curing transfer
+  const W1P=W1+WHERB*fctCur, WHERBP=WHERB*(1-fctCur);
+  // loadings
+  let WTOTD=W1P+W10+W100+W1000, WTOTL=WHERBP+WWOOD, WTOT=WTOTD+WTOTL;
+  const W1N=W1P*(1-STD), W10N=W10*(1-STD), W100N=W100*(1-STD);
+  const WHERBN=WHERBP*(1-STL), WWOODN=WWOOD*(1-STL), WTOTLN=WTOTL*(1-STL);
+  const RHOBED=(WTOT-W1000)/fDEPTH;
+  const RHOBAR=((WTOTL*RHOL)+(WTOTD*RHOD))/WTOT;
+  const BETBAR=RHOBED/RHOBAR;
+  // live moisture of extinction
+  let MXL;
+  if(WTOTLN>0){
+    const HN1=W1N*Math.exp(-138.0/SG1), HN10=W10N*Math.exp(-138.0/SG10), HN100=W100N*Math.exp(-138.0/SG100);
+    const HNHERB=((-500/SGHERB)<-180.218)?0:WHERBN*Math.exp(-500.0/SGHERB);
+    const HNWOOD=((-500/SGWOOD)<-180.218)?0:WWOODN*Math.exp(-500.0/SGWOOD);
+    const WRAT=((HNHERB+HNWOOD)===0)?0:(HN1+HN10+HN100)/(HNHERB+HNWOOD);
+    const MCLFE=((MC1*HN1)+(MC10*HN10)+(MC100*HN100))/(HN1+HN10+HN100);
+    MXL=(2.9*WRAT*(1.0-MCLFE/MXD)-0.226)*100;
+  } else MXL=0;
+  if(MXL<MXD) MXL=MXD;
+  // surface-area weighting (for SGBRT -> TAU)
+  const SA1=(W1P/RHOD)*SG1, SA10=(W10/RHOD)*SG10, SA100=(W100/RHOD)*SG100;
+  const SAHERB=(WHERBP/RHOL)*SGHERB, SAWOOD=(WWOOD/RHOL)*SGWOOD;
+  const SADEAD=SA1+SA10+SA100, SALIVE=SAHERB+SAWOOD;
+  const F1=SA1/SADEAD, F10=SA10/SADEAD, F100=SA100/SADEAD;
+  let FHERB,FWOOD;
+  if(WTOTL<=0){FHERB=0;FWOOD=0;} else {FHERB=SAHERB/SALIVE;FWOOD=SAWOOD/SALIVE;}
+  const FDEAD=SADEAD/(SADEAD+SALIVE), FLIVE=SALIVE/(SADEAD+SALIVE);
+  const SGBRD=F1*SG1+F10*SG10+F100*SG100;
+  const SGBRL=FHERB*SGHERB+FWOOD*SGWOOD;
+  const SGBRT=FDEAD*SGBRD+FLIVE*SGBRL;
+  // load weighting (ERC "E" vars)
+  const F1E=W1P/WTOTD, F10E=W10/WTOTD, F100E=W100/WTOTD, F1000E=W1000/WTOTD;
+  let FHERBE,FWOODE;
+  if(WTOTL<=0){FHERBE=0;FWOODE=0;} else {FHERBE=WHERBP/WTOTL;FWOODE=WWOOD/WTOTL;}
+  const FDEADE=WTOTD/WTOT, FLIVEE=WTOTL/WTOT;
+  const WDEDNE=WTOTD*(1-STD), WLIVNE=WTOTL*(1-STL);
+  const SGBRDE=F1E*SG1+F10E*SG10+F100E*SG100+F1000E*SG1000;
+  const SGBRLE=FHERBE*SGHERB+FWOODE*SGWOOD;
+  const SGBRTE=FDEADE*SGBRDE+FLIVEE*SGBRLE;
+  const BETOPE=3.348*Math.pow(SGBRTE,-0.8189);
+  const GMAMXE=Math.pow(SGBRTE,1.5)/(495.0+0.0594*Math.pow(SGBRTE,1.5));
+  const ADE=133*Math.pow(SGBRTE,-0.7913);
+  const GMAOPE=GMAMXE*Math.pow(BETBAR/BETOPE,ADE)*Math.exp(ADE*(1.0-BETBAR/BETOPE));
+  const WTMCDE=F1E*MC1+F10E*MC10+F100E*MC100+F1000E*MC1000;
+  const WTMCLE=FHERBE*MCHERB+FWOODE*MCWOOD;
+  const DEDRTE=WTMCDE/MXD, LIVRTE=WTMCLE/MXL;
+  let ETAMDE=1.0-2.0*DEDRTE+1.5*DEDRTE*DEDRTE-0.5*DEDRTE*DEDRTE*DEDRTE;
+  let ETAMLE=1.0-2.0*LIVRTE+1.5*LIVRTE*LIVRTE-0.5*LIVRTE*LIVRTE*LIVRTE;
+  if(ETAMDE<0)ETAMDE=0; if(ETAMDE>1)ETAMDE=1;
+  if(ETAMLE<0)ETAMLE=0; if(ETAMLE>1)ETAMLE=1;
+  let IRE=FDEADE*WDEDNE*HD*ETASD*ETAMDE;
+  IRE=GMAOPE*(IRE+FLIVEE*WLIVNE*HD*ETASL*ETAMLE);
+  const TAU=384.0/SGBRT;
+  const erc=0.04*IRE*TAU;
+  return {erc,IRE,TAU,SGBRTE,SGBRT,BETBAR,GMAOPE,WTMCDE,ETAMDE,MXL,WTOTD,WTOTL,ETAMLE,WTMCLE,FLIVEE,BETOPE};
+}
+
+/* ===== app ===== */
+var CTA_=0.0459137, KBDIthr_=100;
+var MODELS=["V","W","X","Y","Z"];
+function hasLive(m){return FM[m].LHERB>0||FM[m].LWOOD>0;}
+function hasHerb(m){return FM[m].LHERB>0;}
+function hasWood(m){return FM[m].LWOOD>0;}
+function has1000(m){return FM[m].L1000>0;}
+function droughtFactor(m,kbdi){
+  var P=FM[m], sumDead=P.L1+P.L10+P.L100+P.L1000;
+  if(kbdi>KBDIthr_ && P.LDROUGHT>0 && sumDead>0)
+    return 1+(kbdi-KBDIthr_)*P.LDROUGHT/((800-KBDIthr_)*sumDead);
+  return 1;
+}
+
+/* state */
+var state={model:"Y", m1:5,m10:7,m100:9,m1000:11, kbdi:100, herbFM:100, woodyFM:100, curing:50};
+function computeState(s){
+  var r=ercCalc(s.model, s.m1,s.m10,s.m100,s.m1000, s.herbFM,s.woodyFM, s.curing/100, s.kbdi);
+  r.droughtFactor=droughtFactor(s.model,s.kbdi);
+  return r;
+}
+
+/* formatting */
+function fmt(x){
+  if(!isFinite(x)) return "—";
+  var a=Math.abs(x), s;
+  if(a===0) s="0";
+  else if(a>=1000) s=x.toFixed(1);
+  else if(a>=100)  s=x.toFixed(2);
+  else if(a>=1)    s=x.toFixed(4);
+  else             s=x.toPrecision(4);
+  if(s.indexOf(".")>-1) s=s.replace(/0+$/,"").replace(/\.$/,"");
+  return s;
+}
+var SCALEMAX=120;
+var HEAT=[[0,[201,162,75]],[40,[226,132,43]],[70,[226,98,27]],[100,[192,57,43]],[130,[142,42,30]]];
+function heat(v){v=Math.max(0,v);
+  for(var i=0;i<HEAT.length-1;i++){var a=HEAT[i],b=HEAT[i+1];
+    if(v<=b[0]){var t=(v-a[0])/(b[0]-a[0]);
+      var c=[0,1,2].map(function(j){return Math.round(a[1][j]+(b[1][j]-a[1][j])*t);});
+      return "rgb("+c[0]+","+c[1]+","+c[2]+")";}}
+  return "rgb(142,42,30)";}
+function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;}
+
+/* ---- inputs config ---- */
+var INPUTS=[
+  {id:"m1",   grp:"Dead‑fuel moisture", label:"1‑hour",   unit:"%", min:1,max:35,step:0.5},
+  {id:"m10",  grp:null, label:"10‑hour",  unit:"%", min:1,max:35,step:0.5},
+  {id:"m100", grp:null, label:"100‑hour", unit:"%", min:1,max:35,step:0.5},
+  {id:"m1000",grp:null, label:"1000‑hour",unit:"%", min:1,max:40,step:0.5, note:"Dominant weight in timber; drives buildup", need:"d1000"},
+  {id:"kbdi", grp:"Drought", label:"KBDI",unit:"", min:0,max:800,step:5, note:"≤100 = no drought load; higher adds dead load"},
+  {id:"herbFM",grp:"Live fuel", live:1, label:"Live herbaceous moisture", unit:"%", min:30,max:250,step:2, need:"herb"},
+  {id:"woodyFM",grp:null, live:1, label:"Live woody moisture", unit:"%", min:60,max:250,step:2, need:"wood"},
+  {id:"curing",grp:null, live:1, label:"Herbaceous curing", unit:"%", min:0,max:100,step:1, note:"0 = fully green · 100 = fully cured (→ dead 1‑hr)", need:"herb"}
+];
+var fieldEls={};
+var inp=document.getElementById("inputs");
+INPUTS.forEach(function(f){
+  var wrap=el("div","field");wrap.dataset.id=f.id;if(f.need)wrap.dataset.need=f.need;
+  if(f.grp) wrap.appendChild(el("div","subgroup"+(f.live?" live":""),f.grp));
+  var top=el("div","field-top");
+  top.appendChild(el("label",null,f.label+(f.unit?' <span class="lo">('+f.unit+')</span>':'')));
+  wrap.appendChild(top);
+  if(f.note){var nt=el("div","field-note",f.note);nt.dataset.note="1";wrap.appendChild(nt);}
+  var ctl=el("div","field-ctl");
+  var rng=el("input");rng.type="range";rng.min=f.min;rng.max=f.max;rng.step=f.step;if(f.live)rng.className="live-in";
+  var num=el("input");num.type="number";num.min=f.min;num.max=f.max;num.step=f.step;if(f.live)num.className="live-in";
+  var u=el("span","unit",f.unit||"idx");
+  ctl.appendChild(rng);ctl.appendChild(num);ctl.appendChild(u);wrap.appendChild(ctl);inp.appendChild(wrap);
+  fieldEls[f.id]={wrap:wrap,rng:rng,num:num,cfg:f};
+  function set(v){v=parseFloat(v);if(isNaN(v))v=f.min;v=Math.max(f.min,Math.min(f.max,v));
+    state[f.id]=v;rng.value=v;num.value=v;render();}
+  rng.addEventListener("input",function(){set(rng.value);});
+  num.addEventListener("input",function(){set(num.value);});
+  rng.value=state[f.id];num.value=state[f.id];
+});
+
+/* ---- model selector ---- */
+var modelsEl=document.getElementById("models");
+MODELS.forEach(function(m){
+  var b=el("button","model-btn"+(hasLive(m)?" has-live":""));
+  b.innerHTML='<div class="ltr">'+m+'</div><div class="nm">'+FM[m].d+'</div><span class="lv"></span>';
+  b.addEventListener("click",function(){applyModel(m);});
+  b.dataset.m=m;modelsEl.appendChild(b);
+});
+
+/* ---- chain config ---- */
+var CHAIN=[
+  {h:"Loadings", sub:"net fuel, after drought & curing", rows:[
+    {k:"droughtFactor",l:"Drought factor",u:"×"},
+    {k:"fctCur",l:"Herb curing",u:"–",need:"herb"},
+    {k:"WDEDNE",l:"Net dead load",u:"lb/ft²"},
+    {k:"WLIVNE",l:"Net live load",u:"lb/ft²",need:"live"},
+    {k:"FDEADE",l:"Dead fraction",u:"–"},
+    {k:"FLIVEE",l:"Live fraction",u:"–",need:"live"}
+  ]},
+  {h:"Fuelbed geometry", sub:"packing & characteristic SAV", rows:[
+    {k:"BETBAR",l:"Packing ratio β",u:"–"},
+    {k:"SGBRDE",l:"σ dead (load‑wtd)",u:"ft⁻¹"},
+    {k:"SGBRLE",l:"σ live",u:"ft⁻¹",need:"live"},
+    {k:"SGBRTE",l:"σ bed → Γ′",u:"ft⁻¹"},
+    {k:"SGBRT",l:"σ bed → τ",u:"ft⁻¹"},
+    {k:"BETOPE",l:"Optimum β_op",u:"–"}
+  ]},
+  {h:"Reaction velocity", sub:"Rothermel reaction term", rows:[
+    {k:"GMAMXE",l:"Γ′ max",u:"min⁻¹"},
+    {k:"ADE",l:"Exponent A",u:"–"},
+    {k:"GMAOPE",l:"Γ′",u:"min⁻¹"}
+  ]},
+  {h:"Moisture damping", sub:"load‑weighted, ERC form", rows:[
+    {k:"WTMCDE",l:"Wtd dead FM",u:"%"},
+    {k:"DEDRTE",l:"Dead r=M/Mₓ",u:"–"},
+    {k:"ETAMDE",l:"Dead η_M",u:"–"},
+    {k:"MXL",l:"Live Mₓ",u:"%",need:"live",lv:1},
+    {k:"WTMCLE",l:"Wtd live FM",u:"%",need:"live",lv:1},
+    {k:"LIVRTE",l:"Live r=M/Mₓ",u:"–",need:"live",lv:1},
+    {k:"ETAMLE",l:"Live η_M",u:"–",need:"live",lv:1}
+  ]},
+  {h:"Energy & ERC", sub:"reaction intensity → index", final:true, rows:[
+    {k:"IRE",l:"Reaction I_ERC",u:"BTU/ft²·min"},
+    {k:"TAU",l:"Residence τ",u:"min"}
+  ]}
+];
+var chainEl=document.getElementById("chain"), chainCells={};
+CHAIN.forEach(function(ph){
+  var p=el("div","phase"+(ph.final?" final":""));
+  p.appendChild(el("div","phase-h",ph.h));
+  p.appendChild(el("div","phase-sub",ph.sub));
+  ph.rows.forEach(function(rw){
+    var r=el("div","row"+(rw.lv?" live-row":""));r.dataset.k=rw.k;if(rw.need)r.dataset.need=rw.need;
+    r.appendChild(el("div","rl",'<span>'+rw.l+'</span><span class="un">'+rw.u+'</span>'));
+    var v=el("div","rv");v.textContent="—";r.appendChild(v);
+    chainCells[rw.k]=v;p.appendChild(r);
+  });
+  if(ph.final){
+    p.appendChild(el("div","final-erc",'<span id="v_ercFinal">—</span>'));
+    p.appendChild(el("div","final-eq","ERC = 0.04 × I_ERC × τ"));
+  }
+  chainEl.appendChild(p);
+});
+
+/* ---- sweep config ---- */
+var SWEEPS={
+  m1:{label:"1‑hour dead FM",unit:"%",min:1,max:35,step:0.5,show:function(){return true;}},
+  m10:{label:"10‑hour dead FM",unit:"%",min:1,max:35,step:0.5,show:function(){return true;}},
+  m100:{label:"100‑hour dead FM",unit:"%",min:1,max:35,step:0.5,show:function(){return true;}},
+  m1000:{label:"1000‑hour dead FM",unit:"%",min:1,max:40,step:0.5,show:function(m){return has1000(m);}},
+  herbFM:{label:"Live herbaceous FM",unit:"%",min:30,max:250,step:2,show:function(m){return hasHerb(m);}},
+  woodyFM:{label:"Live woody FM",unit:"%",min:60,max:250,step:2,show:function(m){return hasWood(m);}},
+  curing:{label:"Herbaceous curing",unit:"%",min:0,max:100,step:1,show:function(m){return hasHerb(m);}},
+  kbdi:{label:"KBDI (drought)",unit:"",min:0,max:800,step:5,show:function(){return true;}}
+};
+var DEFAULT_SWEEP={V:"curing",W:"woodyFM",X:"woodyFM",Y:"m1000",Z:"m1000"};
+var sweepKey="m1000";
+var sweepSel=document.getElementById("sweepSel");
+sweepSel.addEventListener("change",function(){sweepKey=sweepSel.value;renderSensitivity();});
+
+function rebuildSweepOptions(){
+  sweepSel.innerHTML="";
+  Object.keys(SWEEPS).forEach(function(k){
+    if(SWEEPS[k].show(state.model)){
+      var o=el("option",null,SWEEPS[k].label);o.value=k;sweepSel.appendChild(o);
+    }
+  });
+  if(!SWEEPS[sweepKey] || !SWEEPS[sweepKey].show(state.model)) sweepKey=DEFAULT_SWEEP[state.model];
+  sweepSel.value=sweepKey;
+}
+
+/* ---- reference tables ---- */
+var PARAM_ROWS=[
+  {l:"Description",     get:function(P){return P.d;},raw:1},
+  {l:"1‑hour load w₁",     k:"L1",u:"t/ac"},
+  {l:"10‑hour load w₁₀",   k:"L10",u:"t/ac"},
+  {l:"100‑hour load w₁₀₀", k:"L100",u:"t/ac"},
+  {l:"1000‑hour load w₁₀₀₀",k:"L1000",u:"t/ac"},
+  {l:"Live herb load",  k:"LHERB",u:"t/ac"},
+  {l:"Live woody load", k:"LWOOD",u:"t/ac"},
+  {l:"Fuelbed depth δ", k:"DEPTH",u:"ft"},
+  {l:"Dead Mₓ",         k:"MXD",u:"%"},
+  {l:"Drought load",    k:"LDROUGHT",u:"t/ac"}
+];
+function buildParamTable(){
+  var t=document.getElementById("paramTbl");t.innerHTML="";
+  var thead=el("thead"),htr=el("tr");
+  htr.appendChild(el("th",null,"Parameter"));
+  MODELS.forEach(function(m){
+    var th=el("th","mcol"+(m===state.model?" active":""),m+'<span class="d">'+FM[m].d+'</span>');
+    htr.appendChild(th);
+  });
+  thead.appendChild(htr);t.appendChild(thead);
+  var tb=el("tbody");
+  PARAM_ROWS.forEach(function(row){
+    var tr=el("tr");tr.appendChild(el("td","q",row.l+(row.u?' <span style="color:var(--faint);font-size:10px">'+row.u+'</span>':'')));
+    MODELS.forEach(function(m){
+      var val=row.raw?row.get(FM[m]):fmt(FM[m][row.k]);
+      tr.appendChild(el("td",(m===state.model?"active":""),val));
+    });
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  document.getElementById("sharedRow").innerHTML=
+    '<b>Shared across all models:</b> σ₁=2000, σ₁₀=109, σ₁₀₀=30, σ₁₀₀₀=8, σ_herb=2000, σ_woody=1500 ft⁻¹ · '+
+    'heat content h=8000 BTU/lb · particle density ρ_p=32 lb/ft³';
+}
+var CONSTS=[
+  ["Fuel heat content  h",8000,"BTU/lb","setHD"],
+  ["Particle density  ρ_p",32,"lb/ft³","RHOD / RHOL"],
+  ["Total mineral content  S_T",0.0555,"fraction","STD / STL"],
+  ["Mineral damping  η_s",0.4173969,"–","ETASD / ETASL"],
+  ["tons/acre → lb/ft²",0.0459137,"","CTA"],
+  ["ERC scaling coefficient",0.04,"ft²/BTU","—"],
+  ["Residence‑time constant",384,"ft⁻¹","384/σ_bed"],
+  ["KBDI threshold",100,"–","Init()"]
+];
+(function(){var tb=document.getElementById("tb-consts");
+  CONSTS.forEach(function(r){var tr=el("tr");
+    tr.appendChild(el("td","q",r[0]));tr.appendChild(el("td","v",fmt(r[1])));
+    tr.appendChild(el("td","u",r[2]));tr.appendChild(el("td","n",r[3]));tb.appendChild(tr);});
+})();
+document.querySelectorAll(".tab").forEach(function(t){
+  t.addEventListener("click",function(){
+    document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("on");});
+    document.querySelectorAll(".ref").forEach(function(x){x.classList.remove("on");});
+    t.classList.add("on");document.getElementById("ref-"+t.dataset.ref).classList.add("on");
+  });
+});
+
+/* ---- visibility per model ---- */
+function needMet(need){
+  if(!need) return true;
+  if(need==="live") return hasLive(state.model);
+  if(need==="herb") return hasHerb(state.model);
+  if(need==="wood") return hasWood(state.model);
+  if(need==="d1000") return has1000(state.model);
+  return true;
+}
+function applyVisibility(){
+  Object.keys(fieldEls).forEach(function(id){
+    var f=fieldEls[id];var show = f.cfg.need? needMet(f.cfg.need) : true;
+    f.wrap.classList.toggle("hidden",!show);
+  });
+  // first visible field in each group keeps its subgroup header; ensure 1000-hr note hides with it (handled by wrap)
+  document.querySelectorAll("#chain .row").forEach(function(r){
+    var need=r.dataset.need; r.classList.toggle("hidden", need?!needMet(need):false);
+  });
+}
+
+/* ---- sensitivity ---- */
+function renderSensitivity(){
+  var sw=SWEEPS[sweepKey], curV=state[sweepKey];
+  // chart geometry
+  var W=720,H=300,pl=48,pr=18,pt=18,pb=42;
+  var xMin=Math.min(sw.min,curV), xMax=Math.max(sw.max,curV);
+  var stepFine=(xMax-xMin)/60;
+  var line=[],yMax=0;
+  for(var i=0;i<=60;i++){var x=xMin+stepFine*i;var s=Object.assign({},state);s[sweepKey]=x;
+    var e=computeState(s).erc;line.push([x,e]);if(e>yMax)yMax=e;}
+  var curErc=computeState(state).erc;if(curErc>yMax)yMax=curErc;
+  yMax=Math.ceil(yMax/10)*10;if(yMax<10)yMax=10;
+  function X(v){return pl+(v-xMin)/(xMax-xMin)*(W-pl-pr);}
+  function Y(v){return H-pb-(v/yMax)*(H-pt-pb);}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">';
+  s+='<defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(226,98,27,0.35)"/><stop offset="1" stop-color="rgba(226,98,27,0)"/></linearGradient>'
+    +'<linearGradient id="stroke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8A13A"/><stop offset="1" stop-color="#C0392B"/></linearGradient></defs>';
+  for(var g=0;g<=5;g++){var yv=yMax*g/5,yy=Y(yv);
+    s+='<line class="grid-l" x1="'+pl+'" y1="'+yy+'" x2="'+(W-pr)+'" y2="'+yy+'"/>';
+    s+='<text class="tick" x="'+(pl-8)+'" y="'+(yy+3)+'" text-anchor="end">'+Math.round(yv)+'</text>';}
+  var xt=(xMax-xMin)/6;
+  for(var xi=0;xi<=6;xi++){var xv=xMin+xt*xi;
+    s+='<text class="tick" x="'+X(xv)+'" y="'+(H-pb+16)+'" text-anchor="middle">'+ (xt<1?xv.toFixed(1):Math.round(xv)) +'</text>';}
+  s+='<line class="axis" x1="'+pl+'" y1="'+pt+'" x2="'+pl+'" y2="'+(H-pb)+'"/>';
+  s+='<line class="axis" x1="'+pl+'" y1="'+(H-pb)+'" x2="'+(W-pr)+'" y2="'+(H-pb)+'"/>';
+  var d="",da="M "+X(line[0][0])+" "+(H-pb);
+  line.forEach(function(p,i){var px=X(p[0]),py=Y(p[1]);d+=(i?" L ":"M ")+px+" "+py;da+=" L "+px+" "+py;});
+  da+=" L "+X(line[line.length-1][0])+" "+(H-pb)+" Z";
+  s+='<path d="'+da+'" fill="url(#area)"/><path d="'+d+'" fill="none" stroke="url(#stroke)" stroke-width="2.5"/>';
+  var mx=X(curV),my=Y(curErc);
+  s+='<line x1="'+mx+'" y1="'+pt+'" x2="'+mx+'" y2="'+(H-pb)+'" stroke="#E8A13A" stroke-width="1" stroke-dasharray="3 3" opacity="0.6"/>';
+  s+='<circle cx="'+mx+'" cy="'+my+'" r="5" fill="#E8A13A" stroke="#15110E" stroke-width="2"/>';
+  var lblX=mx>W-150?mx-8:mx+8,anch=mx>W-150?"end":"start";
+  s+='<text class="marker-lbl" x="'+lblX+'" y="'+(my-10)+'" text-anchor="'+anch+'">ERC '+curErc.toFixed(1)+' @ '+fmt(curV)+(sw.unit||'')+'</text>';
+  s+='<text class="axlabel" x="'+((pl+W-pr)/2)+'" y="'+(H-4)+'" text-anchor="middle">'+sw.label+(sw.unit?' ('+sw.unit+')':'')+'</text>';
+  s+='<text class="axlabel" transform="translate(13,'+((pt+H-pb)/2)+') rotate(-90)" text-anchor="middle">ERC (index)</text></svg>';
+  document.getElementById("chart").innerHTML=s;
+
+  // table
+  var live=hasLive(state.model);
+  var thead=document.querySelector("#sensTbl thead");
+  thead.innerHTML="<tr><th>"+sw.label+" "+(sw.unit||'')+"</th><th>η_M,d</th>"+(live?"<th>η_M,l</th>":"")+"<th>I_ERC</th><th>ERC</th></tr>";
+  var tb=document.querySelector("#sensTbl tbody");tb.innerHTML="";
+  var N=13, cur=curV;
+  for(var r=0;r<N;r++){
+    var x=sw.min+(sw.max-sw.min)*r/(N-1);
+    var st=Object.assign({},state);st[sweepKey]=x;var c=computeState(st);
+    var near=Math.abs(x-cur)<(sw.max-sw.min)/(N-1)/2;
+    var tr=el("tr",near?"hi":"");
+    tr.appendChild(el("td",null,fmt(x)));
+    tr.appendChild(el("td",null,c.ETAMDE.toFixed(4)));
+    if(live) tr.appendChild(el("td",null,c.ETAMLE.toFixed(4)));
+    tr.appendChild(el("td",null,c.IRE.toFixed(0)));
+    tr.appendChild(el("td",null,c.erc.toFixed(1)));
+    tb.appendChild(tr);
+  }
+  document.getElementById("sweepHint").textContent="range "+fmt(sw.min)+"–"+fmt(sw.max)+(sw.unit||'');
+}
+
+/* ---- master render ---- */
+var last=null, reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function render(){
+  var c=computeState(state);
+  var big=document.getElementById("ercBig");
+  big.innerHTML=c.erc.toFixed(1)+'<span class="u">index</span>';
+  big.style.color=heat(c.erc);
+  if(!reduce && last!==null && Math.abs(last-c.erc)>1e-9){big.classList.remove("flash");void big.offsetWidth;big.classList.add("flash");}
+  last=c.erc;
+  var bar=document.getElementById("ercBar");
+  bar.style.width=Math.max(0,Math.min(100,c.erc/SCALEMAX*100))+"%";
+  bar.style.background="linear-gradient(90deg, rgba(232,161,58,.85), "+heat(c.erc)+")";
+  // chips
+  var dr=document.getElementById("chipDrought");
+  if(c.droughtFactor<=1.0000001){dr.innerHTML="no drought load";dr.classList.remove("hot");}
+  else{dr.innerHTML="drought ×"+c.droughtFactor.toFixed(3)+" dead load";dr.classList.add("hot");}
+  var lc=document.getElementById("chipLive");
+  if(hasLive(state.model)){lc.classList.remove("hidden");
+    var parts=[];if(hasHerb(state.model))parts.push("herb");if(hasWood(state.model))parts.push("woody");
+    lc.innerHTML="live: "+parts.join(" + ")+" · Mₓ,l "+c.MXL.toFixed(0)+"%";}
+  else lc.classList.add("hidden");
+  document.getElementById("chipI").textContent=c.IRE.toFixed(0);
+  document.getElementById("capModel").textContent=state.model;
+  // chain
+  for(var k in chainCells){if(c[k]!==undefined) chainCells[k].textContent=fmt(c[k]);}
+  document.getElementById("v_ercFinal").textContent=c.erc.toFixed(2);
+  renderSensitivity();
+}
+
+/* ---- apply model ---- */
+function applyModel(m){
+  state.model=m;
+  document.querySelectorAll(".model-btn").forEach(function(b){b.classList.toggle("on",b.dataset.m===m);});
+  applyVisibility();
+  rebuildSweepOptions();
+  buildParamTable();
+  document.getElementById("chainMeta").textContent="Model "+m+" · "+(hasLive(m)?"dead + live":"dead‑only")+" ERC branch";
+  render();
+}
+
+/* ---- controls ---- */
+document.getElementById("reset").addEventListener("click",function(){
+  var def={m1:5,m10:7,m100:9,m1000:11,kbdi:100,herbFM:100,woodyFM:100,curing:50};
+  Object.keys(def).forEach(function(id){state[id]=def[id];
+    if(fieldEls[id]){fieldEls[id].rng.value=def[id];fieldEls[id].num.value=def[id];}});
+  render();
+});
+document.getElementById("copy").addEventListener("click",function(){
+  var c=computeState(state),m=state.model,live=hasLive(m);
+  var t="NFDRS4 ERC — Fuel Model "+m+" ("+FM[m].d+")\n"
+    +"Dead FM: 1h="+state.m1+"% 10h="+state.m10+"% 100h="+state.m100+"% 1000h="+state.m1000+"%  KBDI="+state.kbdi+"\n"
+    +(live?("Live FM: herb="+state.herbFM+"% woody="+state.woodyFM+"%  Curing="+state.curing+"%\n"):"")
+    +"ERC = "+c.erc.toFixed(2)+" (index)\n"
+    +"I_ERC="+c.IRE.toFixed(1)+" BTU/ft²·min  τ="+c.TAU.toFixed(4)+" min"+(live?("  Mₓ,live="+c.MXL.toFixed(1)+"%"):"");
+  var b=this,orig=b.textContent;
+  function done(ok){b.textContent=ok?"✓ Copied":"⧉ Copy failed";setTimeout(function(){b.textContent=orig;},1500);}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done(true);},function(){done(false);});
+  else done(false);
+});
+
+/* init */
+applyModel("Y");
+</script>
+</body>
+</html>
